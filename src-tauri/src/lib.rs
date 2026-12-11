@@ -214,6 +214,24 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The autostart entry stores the path of the executable that enabled it, and "enabled" only
+/// means that an entry exists. An installed build re-registers itself on every start, so an
+/// entry left by another copy (a dev build, an older install location) points here again.
+/// Debug builds never write it: they load their UI from the dev server, which is not running
+/// at login.
+fn refresh_autostart(app: &tauri::App) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    use tauri_plugin_autostart::ManagerExt;
+    let autolaunch = app.autolaunch();
+    if autolaunch.is_enabled().unwrap_or(false) {
+        if let Err(error) = autolaunch.enable() {
+            eprintln!("could not refresh the autostart entry: {error}");
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -242,6 +260,7 @@ pub fn run() {
             widget_ready
         ])
         .setup(|app| {
+            refresh_autostart(app);
             build_tray(app)?;
             if let Some(window) = app.get_webview_window(WIDGET) {
                 push_to_bottom(&window);

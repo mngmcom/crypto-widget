@@ -192,7 +192,14 @@
     if (keyDraft.trim() !== settings.coingeckoKey) void update("coingeckoKey", keyDraft.trim());
   }
 
+  /**
+   * The dev build loads its UI from the Vite dev server, which is not running at login, and would
+   * register target\debug\crypto-widget.exe for autostart. Only an installed build may do that.
+   */
+  const DEV_BUILD = import.meta.env.DEV;
+
   async function setAutostart(on: boolean): Promise<void> {
+    if (DEV_BUILD) return;
     try {
       if (on) await enableAutostart();
       else await disableAutostart();
@@ -326,9 +333,12 @@
       </div>
     </div>
 
-    <label class="check">
-      <input type="checkbox" checked={autostart} onchange={(e) => setAutostart(e.currentTarget.checked)} />
-      <span>{t("settings.autostart")}</span>
+    <label class="check" class:disabled={DEV_BUILD}>
+      <input type="checkbox" checked={autostart} disabled={DEV_BUILD} onchange={(e) => setAutostart(e.currentTarget.checked)} />
+      <span>
+        {t("settings.autostart")}
+        {#if DEV_BUILD}<span class="muted">({t("settings.autostartDevBuild")})</span>{/if}
+      </span>
     </label>
   </section>
 
@@ -506,6 +516,10 @@
 
   .check input {
     accent-color: var(--accent);
+  }
+
+  .check.disabled {
+    cursor: default;
   }
 
   .coins-card {
