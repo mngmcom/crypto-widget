@@ -60,21 +60,20 @@ export function formatTime(seconds: number, range: RangeId): string {
   }
 }
 
-/** Short x-axis label: "14:30", "11.12.", "Dez. 26" or "2021". */
-export function formatAxisTime(seconds: number, range: RangeId): string {
+/** Charts spanning up to two days (1H, 24H) get clock times on the x-axis, longer ones dates. */
+export const CLOCK_AXIS_MAX_SPAN = 2 * 86_400;
+
+/**
+ * X-axis label: "14:30" for a chart spanning up to two days, otherwise the short date
+ * "31.12.2025". Decided by the span of the data, not the selected range, so a chart that still
+ * shows the previous range while new data loads keeps matching labels.
+ */
+export function formatAxisTime(seconds: number, spanSeconds: number): string {
   const date = new Date(seconds * 1000);
-  switch (range) {
-    case "1H":
-    case "24H":
-      return date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
-    case "1W":
-    case "1M":
-      return date.toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" });
-    case "1J":
-      return date.toLocaleDateString(locale(), { month: "short", year: "2-digit" });
-    case "MAX":
-      return String(date.getFullYear());
+  if (spanSeconds <= CLOCK_AXIS_MAX_SPAN) {
+    return date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
   }
+  return date.toLocaleDateString(locale(), { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 export function formatClock(ms: number): string {

@@ -4,7 +4,7 @@
   import { onDestroy, onMount } from "svelte";
   import { formatAxisPrice } from "../lib/format";
   import type { Fiat, Series } from "../lib/types";
-  import { areaFill, axisStyle, cssVar, drawEndDot } from "./chart";
+  import { areaFill, axisStyle, cssVar, drawEndDot, timeAxis } from "./chart";
 
   let {
     series,
@@ -41,7 +41,7 @@
     const options: uPlot.Options = {
       width,
       height,
-      padding: [6, 4, 4, 0],
+      padding: [6, 4, 0, 0],
       legend: { show: false },
       cursor: {
         sync: { key: syncKey, setSeries: false },
@@ -64,7 +64,7 @@
         },
       },
       axes: [
-        { show: false },
+        timeAxis(),
         {
           ...axisStyle(),
           side: 1,

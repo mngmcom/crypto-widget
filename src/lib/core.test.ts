@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { currencyName, formatPercent, formatPrice } from "./format";
+import { currencyName, formatAxisTime, formatPercent, formatPrice } from "./format";
 import { setLanguage, t } from "./i18n.svelte";
 import { tickerOwners, type CatalogCoin } from "./catalog";
 import { assignColor } from "./colors";
@@ -10,7 +10,7 @@ import { changePercent, mergeSeries, normalizeSeries, sliceFrom } from "./series
 import { compareCoins, selectedCoins, DEFAULT_SETTINGS } from "./settings";
 import { candleWindows } from "./sources/coinbase";
 import { krakenSymbol } from "./sources/kraken";
-import { logSplits } from "../widget/chart";
+import { labelFits, logSplits } from "../widget/chart";
 
 describe("series", () => {
   it("sorts, de-duplicates and drops invalid prices", () => {
@@ -185,6 +185,30 @@ describe("i18n", () => {
     expect(formatPrice(42418.52, "EUR")).toBe("€42,418.52");
     expect(formatPercent(-1.73)).toBe("1.73%");
     expect(currencyName("CHF")).toBe("Swiss Franc");
+  });
+});
+
+describe("time axis", () => {
+  afterEach(() => setLanguage("de"));
+  const newYearsEve = new Date(2025, 11, 31, 14, 30).getTime() / 1000;
+  const day = 86_400;
+
+  it("shows clock times up to two days and short dates beyond", () => {
+    setLanguage("de");
+    expect(formatAxisTime(newYearsEve, 3600)).toBe("14:30");
+    expect(formatAxisTime(newYearsEve, day + 300)).toBe("14:30");
+    expect(formatAxisTime(newYearsEve, 7 * day)).toBe("31.12.2025");
+    expect(formatAxisTime(newYearsEve, 9 * 365 * day)).toBe("31.12.2025");
+    setLanguage("en");
+    expect(formatAxisTime(newYearsEve, 3600)).toBe("14:30");
+    expect(formatAxisTime(newYearsEve, 30 * day)).toBe("31/12/2025");
+  });
+
+  it("drops labels that would be cut off at the chart edges", () => {
+    expect(labelFits(30, 60, 300)).toBe(true);
+    expect(labelFits(29, 60, 300)).toBe(false);
+    expect(labelFits(270, 60, 300)).toBe(true);
+    expect(labelFits(271, 60, 300)).toBe(false);
   });
 });
 

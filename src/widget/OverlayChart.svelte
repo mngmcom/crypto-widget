@@ -2,10 +2,20 @@
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
   import { onDestroy, onMount } from "svelte";
-  import { formatAxisPrice, formatAxisTime, formatPercent, formatPrice, formatTime } from "../lib/format";
+  import { formatAxisPrice, formatPercent, formatPrice, formatTime } from "../lib/format";
   import type { Fiat, RangeId } from "../lib/types";
   import Icon from "../lib/Icon.svelte";
-  import { axisStyle, chartFont, cssVar, drawEndDot, lastIndex, logSplits, valueAt, type OverlayLine } from "./chart";
+  import {
+    axisStyle,
+    chartFont,
+    cssVar,
+    drawEndDot,
+    lastIndex,
+    logSplits,
+    timeAxis,
+    valueAt,
+    type OverlayLine,
+  } from "./chart";
 
   let {
     lines,
@@ -109,13 +119,7 @@
         },
       },
       axes: [
-        {
-          ...axisStyle(),
-          size: 22,
-          space: 48,
-          values: (_u, splits) => splits.map((s) => formatAxisTime(s, range)),
-          grid: { show: false },
-        },
+        timeAxis(),
         {
           ...axisStyle(),
           size: 62,

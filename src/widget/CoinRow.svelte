@@ -104,7 +104,7 @@
   .row {
     display: flex;
     flex-direction: column;
-    min-height: 92px;
+    min-height: 112px;
     flex: 1 1 0;
     transition: opacity 0.2s;
   }
@@ -174,7 +174,7 @@
 
   .chart {
     flex: 1;
-    min-height: 44px;
+    min-height: 64px; /* 20 px of it are the time axis */
     margin-top: 2px;
   }
 
