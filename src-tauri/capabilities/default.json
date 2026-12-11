@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions of the widget and the settings window",
+  "windows": ["widget", "settings"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-set-theme",
+    "store:default",
+    "autostart:default",
+    "window-state:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://api.exchange.coinbase.com/*" },
+        { "url": "https://api.kraken.com/*" },
+        { "url": "https://api.coingecko.com/*" },
+        { "url": "https://api.frankfurter.dev/*" }
+      ]
+    }
+  ]
+}

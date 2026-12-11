@@ -1,0 +1,253 @@
+mod i18n;
+mod theme;
+
+use std::sync::Mutex;
+
+use i18n::{texts, Language};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
+};
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+
+const WIDGET: &str = "widget";
+const SETTINGS: &str = "settings";
+const TRAY: &str = "main";
+
+/// The tray menu entries, kept to relabel them when the language changes.
+struct TrayItems {
+    toggle: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
+    reload: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+#[derive(Default)]
+struct UiState {
+    language: Mutex<Language>,
+    tray_items: Mutex<Option<TrayItems>>,
+}
+
+fn current_language(app: &AppHandle) -> Language {
+    app.try_state::<UiState>()
+        .and_then(|state| state.language.lock().ok().map(|language| *language))
+        .unwrap_or_default()
+}
+
+/// Only position and size are restored: the widget's window style always comes from the config.
+fn state_flags() -> StateFlags {
+    StateFlags::POSITION | StateFlags::SIZE
+}
+
+/// Opens the settings window off the calling thread. On Windows, creating a webview window inside
+/// a synchronous command or an event handler deadlocks WebView2 (the window stays white and the
+/// whole app hangs), so every caller goes through the async runtime.
+fn open_settings_window(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = show_settings(&app) {
+            eprintln!("could not open the settings window: {error}");
+        }
+    });
+}
+
+/// Opens the settings window, or brings it to the front if it is already open.
+fn show_settings(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(SETTINGS) {
+        window.unminimize()?;
+        window.show()?;
+        window.set_focus()?;
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
+        .title(texts(current_language(app)).settings_title)
+        .inner_size(600.0, 780.0)
+        .min_inner_size(420.0, 480.0)
+        .center()
+        .build()?;
+    Ok(())
+}
+
+/// Moves the widget to the bottom of the z-order. tao only enforces "always on bottom" when the
+/// z-order changes anyway, so a freshly shown widget would otherwise start above other windows.
+fn push_to_bottom(window: &WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        };
+        if let Ok(hwnd) = window.hwnd() {
+            // SAFETY: the handle belongs to a live window of this process.
+            unsafe {
+                let _ = SetWindowPos(
+                    HWND(hwnd.0),
+                    Some(HWND_BOTTOM),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        // GTK applies the keep-below hint on map; setting it again is harmless.
+        let _ = window.set_always_on_bottom(true);
+    }
+}
+
+fn show_widget(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(WIDGET) {
+        let _ = window.show();
+        push_to_bottom(&window);
+    }
+}
+
+fn toggle_widget(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(WIDGET) {
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.hide();
+        } else {
+            let _ = window.show();
+            push_to_bottom(&window);
+        }
+    }
+}
+
+/// Called by the widget once it has rendered (after the window state was restored).
+#[tauri::command]
+fn widget_ready(window: WebviewWindow) {
+    push_to_bottom(&window);
+}
+
+/// Async on purpose: async commands run on a worker thread, see `open_settings_window`.
+#[tauri::command]
+async fn open_settings(app: AppHandle) -> Result<(), String> {
+    show_settings(&app).map_err(|error| error.to_string())
+}
+
+/// Relabels the tray menu, tooltip and window titles ("de" or "en").
+#[tauri::command]
+fn set_language(app: AppHandle, state: State<'_, UiState>, language: String) {
+    let language = Language::from_code(&language);
+    if let Ok(mut current) = state.language.lock() {
+        *current = language;
+    }
+    let texts = texts(language);
+    if let Ok(items) = state.tray_items.lock() {
+        if let Some(items) = items.as_ref() {
+            let _ = items.toggle.set_text(texts.toggle_widget);
+            let _ = items.settings.set_text(texts.settings);
+            let _ = items.reload.set_text(texts.reload);
+            let _ = items.quit.set_text(texts.quit);
+        }
+    }
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.set_tooltip(Some(texts.tooltip));
+    }
+    if let Some(window) = app.get_webview_window(WIDGET) {
+        let _ = window.set_title(texts.widget_title);
+    }
+    if let Some(window) = app.get_webview_window(SETTINGS) {
+        let _ = window.set_title(texts.settings_title);
+    }
+}
+
+/// "dark", "light" or "unknown" (the frontend then falls back to prefers-color-scheme).
+#[tauri::command]
+fn system_theme() -> String {
+    theme::system_theme().as_str().to_string()
+}
+
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let texts = texts(Language::default());
+    let toggle = MenuItem::with_id(app, "toggle", texts.toggle_widget, true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", texts.settings, true, None::<&str>)?;
+    let reload = MenuItem::with_id(app, "reload", texts.reload, true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", texts.quit, true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&toggle, &settings, &reload, &separator, &quit])?;
+
+    let mut tray = TrayIconBuilder::with_id(TRAY)
+        .tooltip(texts.tooltip)
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "toggle" => toggle_widget(app),
+            "settings" => open_settings_window(app),
+            "reload" => {
+                let _ = app.emit("reload-requested", ());
+            }
+            "quit" => {
+                let _ = app.save_window_state(state_flags());
+                app.exit(0);
+            }
+            _ => {}
+        })
+        // Left click toggles the widget (Windows; Linux app indicators always open the menu).
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                toggle_widget(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    if let Ok(mut items) = app.state::<UiState>().tray_items.lock() {
+        *items = Some(TrayItems {
+            toggle,
+            settings,
+            reload,
+            quit,
+        });
+    }
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Must be registered first. Starting the app again (e.g. from the start menu) while it
+        // runs shows the widget and opens the settings: there is no taskbar button to click.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_widget(app);
+            open_settings_window(app);
+        }))
+        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(state_flags())
+                .build(),
+        )
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .manage(UiState::default())
+        .invoke_handler(tauri::generate_handler![
+            open_settings,
+            set_language,
+            system_theme,
+            widget_ready
+        ])
+        .setup(|app| {
+            build_tray(app)?;
+            if let Some(window) = app.get_webview_window(WIDGET) {
+                push_to_bottom(&window);
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running the crypto widget");
+}

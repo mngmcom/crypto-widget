@@ -1,0 +1,209 @@
+/**
+ * UI texts in German and English. `t()` reads reactive state, so templates update immediately
+ * when the language changes.
+ */
+export type Language = "de" | "en";
+
+export const LANGUAGES: Array<{ id: Language; label: string }> = [
+  { id: "de", label: "Deutsch" },
+  { id: "en", label: "English" },
+];
+
+const de = {
+  "app.name": "Krypto",
+
+  "widget.loading": "lädt …",
+  "widget.offline": "offline",
+  "widget.offlineSince": "offline · Stand {time}",
+  "widget.showOverlay": "Übereinander anzeigen",
+  "widget.showStacked": "Untereinander anzeigen",
+  "widget.reload": "Neu laden",
+  "widget.settings": "Einstellungen",
+  "widget.noCoins": "Keine Kryptowerte ausgewählt.",
+  "widget.chooseCoins": "Kryptowerte auswählen",
+  "widget.loadingData": "Lädt …",
+  "widget.noData": "Keine Kursdaten verfügbar.",
+  "widget.notAt": "Nicht bei {source}: {coins}",
+  "widget.resize": "Größe ändern",
+  "widget.range": "Zeitraum",
+
+  "hint.limited": "Max: nur 1 Jahr (CoinGecko gratis)",
+  "hint.converted": "umgerechnet (EZB-Kurs)",
+  "hint.partlyConverted": "teils umgerechnet (EZB-Kurs)",
+  "hint.stale": "offline – letzter Stand",
+
+  "row.unavailable": "Nicht bei {source} verfügbar. Andere Quelle in den Einstellungen wählen.",
+  "row.error": "Kurse konnten nicht geladen werden.",
+
+  "range.1H": "1H",
+  "range.24H": "24H",
+  "range.1W": "1W",
+  "range.1M": "1M",
+  "range.1J": "1J",
+  "range.MAX": "Max",
+
+  "settings.windowTitle": "Krypto-Widget – Einstellungen",
+  "settings.language": "Sprache · Language",
+  "settings.source": "Datenquelle",
+  "settings.default": "Standard",
+  "source.coinbase": "Kurse wie in der Coinbase-App. EUR, USD und GBP direkt, Max ab 2017.",
+  "source.kraken": "EUR, USD, GBP und CHF direkt, Max ab 2017.",
+  "source.coingecko": "Die meisten Coins und alle Währungen direkt. Gratis zeigt „Max“ nur 1 Jahr.",
+  "settings.apiKey": "CoinGecko-API-Key",
+  "settings.apiKeyHint": "(optional, kostenloser „Demo“-Key, lädt die Coin-Liste schneller)",
+  "settings.currency": "Währung",
+  "settings.converted": "{source} handelt nicht in {currency}: Kurse werden mit EZB-Kursen umgerechnet.",
+  "settings.theme": "Design",
+  "theme.system": "System",
+  "theme.light": "Hell",
+  "theme.dark": "Dunkel",
+  "settings.charts": "Diagramme",
+  "view.stacked": "Untereinander",
+  "view.overlay": "Übereinander",
+  "settings.autostart": "Beim Anmelden automatisch starten",
+  "settings.coins": "Kryptowerte",
+  "settings.selectedCount": "{count} ausgewählt",
+  "settings.search": "Suchen (Name oder Kürzel)",
+  "settings.searchLabel": "Kryptowerte suchen",
+  "settings.orderHint": "★ Favoriten stehen immer oben, danach nach Marktkapitalisierung.",
+  "settings.listLoading": "Liste wird geladen …",
+  "settings.availabilityUnknown": "Verfügbarkeit bei {source} unbekannt.",
+  "settings.catalogError": "Die Coin-Liste konnte nicht geladen werden.",
+  "settings.retry": "Erneut versuchen",
+  "settings.footer": "Kurse: {source} · Ranking: CoinGecko · Wechselkurse: EZB über Frankfurter",
+
+  "coin.favoriteAdd": "Als Favorit markieren",
+  "coin.favoriteRemove": "Favorit entfernen",
+  "coin.favoriteAddFor": "{name} als Favorit markieren",
+  "coin.favoriteRemoveFor": "{name}: Favorit entfernen",
+  "coin.notAt": "nicht bei {source}",
+  "coin.changeColor": "Farbe ändern",
+  "coin.changeColorFor": "Farbe für {name} ändern",
+  "coin.color": "Farbe",
+
+  "color.blue": "Blau",
+  "color.orange": "Orange",
+  "color.aqua": "Türkis",
+  "color.yellow": "Gelb",
+  "color.magenta": "Magenta",
+  "color.green": "Grün",
+  "color.violet": "Violett",
+  "color.red": "Rot",
+} as const;
+
+export type MessageKey = keyof typeof de;
+
+const en: Record<MessageKey, string> = {
+  "app.name": "Crypto",
+
+  "widget.loading": "loading …",
+  "widget.offline": "offline",
+  "widget.offlineSince": "offline · as of {time}",
+  "widget.showOverlay": "Show overlaid",
+  "widget.showStacked": "Show stacked",
+  "widget.reload": "Reload",
+  "widget.settings": "Settings",
+  "widget.noCoins": "No cryptocurrencies selected.",
+  "widget.chooseCoins": "Choose cryptocurrencies",
+  "widget.loadingData": "Loading …",
+  "widget.noData": "No price data available.",
+  "widget.notAt": "Not on {source}: {coins}",
+  "widget.resize": "Resize",
+  "widget.range": "Time range",
+
+  "hint.limited": "Max: 1 year only (CoinGecko free)",
+  "hint.converted": "converted (ECB rate)",
+  "hint.partlyConverted": "partly converted (ECB rate)",
+  "hint.stale": "offline – last known data",
+
+  "row.unavailable": "Not available on {source}. Choose another source in the settings.",
+  "row.error": "Prices could not be loaded.",
+
+  "range.1H": "1H",
+  "range.24H": "24H",
+  "range.1W": "1W",
+  "range.1M": "1M",
+  "range.1J": "1Y",
+  "range.MAX": "Max",
+
+  "settings.windowTitle": "Crypto Widget – Settings",
+  "settings.language": "Language · Sprache",
+  "settings.source": "Data source",
+  "settings.default": "default",
+  "source.coinbase": "Same prices as the Coinbase app. EUR, USD and GBP directly, Max since 2017.",
+  "source.kraken": "EUR, USD, GBP and CHF directly, Max since 2017.",
+  "source.coingecko": "Most coins and all currencies directly. The free plan limits “Max” to 1 year.",
+  "settings.apiKey": "CoinGecko API key",
+  "settings.apiKeyHint": "(optional, free “Demo” key, loads the coin list faster)",
+  "settings.currency": "Currency",
+  "settings.converted": "{source} does not trade in {currency}: prices are converted with ECB rates.",
+  "settings.theme": "Theme",
+  "theme.system": "System",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "settings.charts": "Charts",
+  "view.stacked": "Stacked",
+  "view.overlay": "Overlaid",
+  "settings.autostart": "Start automatically at login",
+  "settings.coins": "Cryptocurrencies",
+  "settings.selectedCount": "{count} selected",
+  "settings.search": "Search (name or ticker)",
+  "settings.searchLabel": "Search cryptocurrencies",
+  "settings.orderHint": "★ Favourites always come first, then by market cap.",
+  "settings.listLoading": "Loading list …",
+  "settings.availabilityUnknown": "Availability on {source} unknown.",
+  "settings.catalogError": "The coin list could not be loaded.",
+  "settings.retry": "Try again",
+  "settings.footer": "Prices: {source} · Ranking: CoinGecko · Exchange rates: ECB via Frankfurter",
+
+  "coin.favoriteAdd": "Mark as favourite",
+  "coin.favoriteRemove": "Remove favourite",
+  "coin.favoriteAddFor": "Mark {name} as favourite",
+  "coin.favoriteRemoveFor": "{name}: remove favourite",
+  "coin.notAt": "not on {source}",
+  "coin.changeColor": "Change colour",
+  "coin.changeColorFor": "Change colour of {name}",
+  "coin.color": "Colour",
+
+  "color.blue": "Blue",
+  "color.orange": "Orange",
+  "color.aqua": "Teal",
+  "color.yellow": "Yellow",
+  "color.magenta": "Magenta",
+  "color.green": "Green",
+  "color.violet": "Violet",
+  "color.red": "Red",
+};
+
+const MESSAGES: Record<Language, Record<MessageKey, string>> = { de, en };
+
+/** German if the system language is German, otherwise English. */
+export function detectLanguage(): Language {
+  const system = typeof navigator !== "undefined" ? navigator.language : "";
+  return system?.toLowerCase().startsWith("de") ? "de" : "en";
+}
+
+let current = $state<Language>(detectLanguage());
+
+export function setLanguage(language: Language): void {
+  current = language === "en" ? "en" : "de";
+  if (typeof document !== "undefined") document.documentElement.lang = current;
+}
+
+export function language(): Language {
+  return current;
+}
+
+/** Locale for numbers and dates: de-DE writes "42.418,52 €" (as Coinbase), en-GB "€42,418.52". */
+export function locale(): string {
+  return current === "de" ? "de-DE" : "en-GB";
+}
+
+/** Translates `key`, replacing `{name}` placeholders with `params`. */
+export function t(key: MessageKey, params?: Record<string, string | number>): string {
+  let text = MESSAGES[current][key] ?? de[key];
+  if (params) {
+    for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
+  }
+  return text;
+}
