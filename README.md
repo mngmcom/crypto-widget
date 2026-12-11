@@ -18,6 +18,16 @@ Runs on Windows 11 and Linux Mint (Cinnamon, X11) from one code base.
 - German and English user interface (selector at the top of the settings window; the default
   follows the system language).
 
+## Download
+
+Get the latest build from [Releases](https://github.com/mngmcom/crypto-widget/releases/latest):
+
+- **Windows:** `Krypto-Widget_<version>_x64-setup.exe`. The installer is not code-signed, so
+  SmartScreen may warn; choose "More info" → "Run anyway".
+- **Linux (Mint Cinnamon):** `Krypto-Widget_<version>_amd64.AppImage`. Make it executable
+  (`chmod +x Krypto-Widget_*.AppImage`, or Properties → Permissions) and start it. AppImages need
+  FUSE 2 (`sudo apt install libfuse2t64` on Mint 22, `libfuse2` on Mint 21) if it is missing.
+
 ## Stack
 
 Tauri 2 (Rust) · Svelte 5 + TypeScript · Vite · uPlot.
@@ -53,15 +63,25 @@ sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libssl-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 # Node.js LTS, e.g. via https://github.com/nvm-sh/nvm
 npm install
-npm run tauri build    # .deb and AppImage in src-tauri/target/release/bundle/
+npm run tauri build    # AppImage in src-tauri/target/release/bundle/appimage
 ```
 
 Cinnamon on X11 is the supported session: keep-below, skip-taskbar and transparency rely on X11
 window hints and the Muffin compositor. The experimental Cinnamon Wayland session is not supported.
 
-Alternatively use the GitHub build: every push to `main` runs `.github/workflows/build.yml`, which
-builds the Windows installer and the Linux packages. Download them from the workflow run under
-**Actions → build → Artifacts**.
+## Builds and releases
+
+- Every push to `main` runs `.github/workflows/build.yml` (checks, tests, Windows installer and
+  AppImage). The packages of a run are under **Actions → build → Artifacts**.
+- A version tag publishes a release with both packages (`.github/workflows/release.yml`). The
+  version lives in `package.json` and `src-tauri/Cargo.toml` (`tauri.conf.json` reads it from
+  `package.json`); the tag must match both:
+
+  ```bash
+  # after raising the version to 0.2.0 in package.json and src-tauri/Cargo.toml and committing
+  git tag v0.2.0
+  git push origin v0.2.0
+  ```
 
 ## Known limitations
 

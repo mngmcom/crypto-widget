@@ -48,6 +48,5 @@ jobs:
           name: crypto-widget-${{ matrix.platform }}
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: ignore
