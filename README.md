@@ -3,6 +3,10 @@
 A desktop widget that shows price charts of selected cryptocurrencies, in a Coinbase-like look.
 Runs on Windows 11 and Linux Mint (Cinnamon, X11) from one code base.
 
+<p align="center">
+  <img src="docs/screenshot.png" width="420" alt="The widget showing one-year price charts of Bitcoin and Ethereum in euros, light theme">
+</p>
+
 - Borderless card that stays below normal windows and has no taskbar entry; a tray icon opens
   the settings, reloads prices, hides the widget or quits.
 - Charts stacked (one per coin) or overlaid (absolute prices on a log axis).
