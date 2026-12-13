@@ -294,7 +294,8 @@
     padding: 6px 8px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: var(--surface);
+    background: var(--surface-solid);
+    color: var(--ink);
     box-shadow: var(--shadow);
     font-size: 12px;
     white-space: nowrap;

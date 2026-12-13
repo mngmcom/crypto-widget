@@ -2,6 +2,7 @@
   import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from "@tauri-apps/plugin-autostart";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onDestroy, onMount } from "svelte";
+  import type { Appearance } from "../lib/appearance";
   import { loadCatalog, tickerOwners, type CatalogCoin } from "../lib/catalog";
   import { assignColor, type ColorSlot } from "../lib/colors";
   import { currencyName } from "../lib/format";
@@ -21,6 +22,7 @@
   import { setCoinGeckoKey } from "../lib/sources/coingecko";
   import { watchTheme } from "../lib/theme";
   import type { CoinMeta, Fiat, Markets, SourceId, ThemePreference, ViewMode } from "../lib/types";
+  import AppearanceSettings from "./AppearanceSettings.svelte";
   import CoinList from "./CoinList.svelte";
 
   let settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
@@ -33,6 +35,8 @@
   let autostart = $state(false);
   let theme = $state<"light" | "dark">("light");
   let keyDraft = $state("");
+  type Tab = "general" | "design";
+  let tab = $state<Tab>("general");
 
   let stopTheme: () => void = () => {};
   let unlisten: (() => void) | undefined;
@@ -184,6 +188,44 @@
     void update("theme", preference);
   }
 
+  /**
+   * Color pickers and sliders fire many input events per second. The widget follows every change,
+   * but only one save runs at a time; the latest value is sent when it is done.
+   */
+  let appearanceSaving = false;
+  let appearancePending: Appearance | undefined;
+
+  async function setAppearance(appearance: Appearance): Promise<void> {
+    settings.appearance = appearance;
+    appearancePending = appearance;
+    if (appearanceSaving) return;
+    appearanceSaving = true;
+    try {
+      while (appearancePending) {
+        const next = appearancePending;
+        appearancePending = undefined;
+        await saveSetting("appearance", next);
+      }
+    } finally {
+      appearanceSaving = false;
+    }
+  }
+
+  const tabs: Array<{ id: Tab; key: MessageKey }> = [
+    { id: "general", key: "settings.tabGeneral" },
+    { id: "design", key: "settings.tabDesign" },
+  ];
+
+  /** Arrow keys move between tabs (WAI-ARIA tabs pattern). */
+  function tabKeydown(event: KeyboardEvent): void {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const index = tabs.findIndex((entry) => entry.id === tab);
+    const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    tab = next.id;
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
+
   function setView(view: ViewMode): void {
     void update("view", view);
   }
@@ -229,6 +271,8 @@
     void refreshMarkets();
 
     unlisten = await onSettingChanged((key, value) => {
+      // Own appearance edits are already applied; an older echo must not undo a newer drag.
+      if (key === "appearance" && appearanceSaving) return;
       (settings as unknown as Record<string, unknown>)[key] = value;
       if (key === "language") applyLanguage(settings.language);
       if (key === "theme") applyTheme();
@@ -243,11 +287,6 @@
     unlisten?.();
   });
 
-  const themeOptions: Array<{ id: ThemePreference; key: MessageKey }> = [
-    { id: "system", key: "theme.system" },
-    { id: "light", key: "theme.light" },
-    { id: "dark", key: "theme.dark" },
-  ];
   const viewOptions: Array<{ id: ViewMode; key: MessageKey }> = [
     { id: "stacked", key: "view.stacked" },
     { id: "overlay", key: "view.overlay" },
@@ -255,126 +294,148 @@
 </script>
 
 <div class="page">
-  <section class="card language">
-    <span class="language-label">{t("settings.language")}</span>
-    <div class="segmented" role="radiogroup" aria-label={t("settings.language")}>
-      {#each LANGUAGES as option (option.id)}
-        <button
-          type="button"
-          role="radio"
-          lang={option.id}
-          aria-checked={settings.language === option.id}
-          class:on={settings.language === option.id}
-          onclick={() => setUiLanguage(option.id)}
-        >
-          {option.label}
-        </button>
-      {/each}
-    </div>
-  </section>
+  <div class="tabs" role="tablist" aria-label={t("settings.tabs")}>
+    {#each tabs as entry (entry.id)}
+      <button
+        type="button"
+        role="tab"
+        id="tab-{entry.id}"
+        aria-selected={tab === entry.id}
+        aria-controls="panel-{entry.id}"
+        tabindex={tab === entry.id ? 0 : -1}
+        class:on={tab === entry.id}
+        onclick={() => (tab = entry.id)}
+        onkeydown={tabKeydown}
+      >
+        {t(entry.key)}
+      </button>
+    {/each}
+  </div>
 
-  <section class="card">
-    <h2>{t("settings.source")}</h2>
-    <div class="sources" role="radiogroup" aria-label={t("settings.source")}>
-      {#each SOURCE_INFO as info (info.id)}
-        <label class="source" class:active={settings.source === info.id}>
-          <input
-            type="radio"
-            name="source"
-            value={info.id}
-            checked={settings.source === info.id}
-            onchange={() => setSource(info.id)}
-          />
+  {#if tab === "design"}
+    <div class="panel" role="tabpanel" id="panel-design" aria-labelledby="tab-design">
+      <AppearanceSettings
+        preference={settings.theme}
+        appearance={settings.appearance}
+        current={theme}
+        currency={settings.currency}
+        onTheme={setTheme}
+        onAppearance={setAppearance}
+      />
+    </div>
+  {:else}
+    <div class="panel" role="tabpanel" id="panel-general" aria-labelledby="tab-general">
+      <section class="card language">
+        <span class="language-label">{t("settings.language")}</span>
+        <div class="segmented" role="radiogroup" aria-label={t("settings.language")}>
+          {#each LANGUAGES as option (option.id)}
+            <button
+              type="button"
+              role="radio"
+              lang={option.id}
+              aria-checked={settings.language === option.id}
+              class:on={settings.language === option.id}
+              onclick={() => setUiLanguage(option.id)}
+            >
+              {option.label}
+            </button>
+          {/each}
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>{t("settings.source")}</h2>
+        <div class="sources" role="radiogroup" aria-label={t("settings.source")}>
+          {#each SOURCE_INFO as info (info.id)}
+            <label class="source" class:active={settings.source === info.id}>
+              <input
+                type="radio"
+                name="source"
+                value={info.id}
+                checked={settings.source === info.id}
+                onchange={() => setSource(info.id)}
+              />
+              <span>
+                <strong>{info.label}</strong>{#if info.id === "coinbase"}<span class="muted">&nbsp;· {t("settings.default")}</span>{/if}
+                <small>{t(info.descriptionKey)}</small>
+              </span>
+            </label>
+          {/each}
+        </div>
+        <label class="field">
+          <span>{t("settings.apiKey")} <span class="muted">{t("settings.apiKeyHint")}</span></span>
+          <input type="password" bind:value={keyDraft} onblur={saveKey} placeholder="CG-…" autocomplete="off" spellcheck="false" />
+        </label>
+      </section>
+
+      <section class="card grid">
+        <label class="field">
+          <span>{t("settings.currency")}</span>
+          <select value={settings.currency} onchange={(e) => setCurrency(e.currentTarget.value as Fiat)}>
+            {#each CURRENCIES as code (code)}
+              <option value={code}>{code} – {currencyName(code)}</option>
+            {/each}
+          </select>
+          {#if !isNativeCurrency}
+            <small class="muted">{t("settings.converted", { source: sourceLabel(settings.source), currency: settings.currency })}</small>
+          {/if}
+        </label>
+
+        <div class="field">
+          <span>{t("settings.charts")}</span>
+          <div class="segmented" role="radiogroup" aria-label={t("settings.charts")}>
+            {#each viewOptions as option (option.id)}
+              <button type="button" role="radio" aria-checked={settings.view === option.id} class:on={settings.view === option.id} onclick={() => setView(option.id)}>
+                {t(option.key)}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <label class="check" class:disabled={DEV_BUILD}>
+          <input type="checkbox" checked={autostart} disabled={DEV_BUILD} onchange={(e) => setAutostart(e.currentTarget.checked)} />
           <span>
-            <strong>{info.label}</strong>{#if info.id === "coinbase"}<span class="muted">&nbsp;· {t("settings.default")}</span>{/if}
-            <small>{t(info.descriptionKey)}</small>
+            {t("settings.autostart")}
+            {#if DEV_BUILD}<span class="muted">({t("settings.autostartDevBuild")})</span>{/if}
           </span>
         </label>
-      {/each}
+      </section>
+
+      <section class="card coins-card">
+        <div class="coins-head">
+          <h2>{t("settings.coins")} <span class="muted count">{t("settings.selectedCount", { count: settings.selected.length })}</span></h2>
+          <div class="search">
+            <Icon name="search" />
+            <input type="search" bind:value={search} placeholder={t("settings.search")} aria-label={t("settings.searchLabel")} />
+          </div>
+          <p class="muted hint">
+            {t("settings.orderHint")}
+            {#if !catalogComplete && !catalogError}{t("settings.listLoading")}{/if}
+            {#if marketsError}<span class="error">{t("settings.availabilityUnknown", { source: sourceLabel(settings.source) })}</span>{/if}
+          </p>
+          {#if catalogError}
+            <p class="error">
+              {t("settings.catalogError")}
+              <button type="button" class="link" onclick={() => refreshCatalog(true)}>{t("settings.retry")}</button>
+            </p>
+          {/if}
+        </div>
+        <CoinList
+          coins={visibleCoins}
+          selected={settings.selected}
+          favorites={settings.favorites}
+          colors={settings.colors}
+          {available}
+          currency={settings.currency}
+          dark={theme === "dark"}
+          sourceName={sourceLabel(settings.source)}
+          onToggleSelected={toggleSelected}
+          onToggleFavorite={toggleFavorite}
+          onColor={setColor}
+        />
+      </section>
     </div>
-    <label class="field">
-      <span>{t("settings.apiKey")} <span class="muted">{t("settings.apiKeyHint")}</span></span>
-      <input type="password" bind:value={keyDraft} onblur={saveKey} placeholder="CG-…" autocomplete="off" spellcheck="false" />
-    </label>
-  </section>
-
-  <section class="card grid">
-    <label class="field">
-      <span>{t("settings.currency")}</span>
-      <select value={settings.currency} onchange={(e) => setCurrency(e.currentTarget.value as Fiat)}>
-        {#each CURRENCIES as code (code)}
-          <option value={code}>{code} – {currencyName(code)}</option>
-        {/each}
-      </select>
-      {#if !isNativeCurrency}
-        <small class="muted">{t("settings.converted", { source: sourceLabel(settings.source), currency: settings.currency })}</small>
-      {/if}
-    </label>
-
-    <div class="field">
-      <span>{t("settings.theme")}</span>
-      <div class="segmented" role="radiogroup" aria-label={t("settings.theme")}>
-        {#each themeOptions as option (option.id)}
-          <button type="button" role="radio" aria-checked={settings.theme === option.id} class:on={settings.theme === option.id} onclick={() => setTheme(option.id)}>
-            {t(option.key)}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <div class="field">
-      <span>{t("settings.charts")}</span>
-      <div class="segmented" role="radiogroup" aria-label={t("settings.charts")}>
-        {#each viewOptions as option (option.id)}
-          <button type="button" role="radio" aria-checked={settings.view === option.id} class:on={settings.view === option.id} onclick={() => setView(option.id)}>
-            {t(option.key)}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <label class="check" class:disabled={DEV_BUILD}>
-      <input type="checkbox" checked={autostart} disabled={DEV_BUILD} onchange={(e) => setAutostart(e.currentTarget.checked)} />
-      <span>
-        {t("settings.autostart")}
-        {#if DEV_BUILD}<span class="muted">({t("settings.autostartDevBuild")})</span>{/if}
-      </span>
-    </label>
-  </section>
-
-  <section class="card coins-card">
-    <div class="coins-head">
-      <h2>{t("settings.coins")} <span class="muted count">{t("settings.selectedCount", { count: settings.selected.length })}</span></h2>
-      <div class="search">
-        <Icon name="search" />
-        <input type="search" bind:value={search} placeholder={t("settings.search")} aria-label={t("settings.searchLabel")} />
-      </div>
-      <p class="muted hint">
-        {t("settings.orderHint")}
-        {#if !catalogComplete && !catalogError}{t("settings.listLoading")}{/if}
-        {#if marketsError}<span class="error">{t("settings.availabilityUnknown", { source: sourceLabel(settings.source) })}</span>{/if}
-      </p>
-      {#if catalogError}
-        <p class="error">
-          {t("settings.catalogError")}
-          <button type="button" class="link" onclick={() => refreshCatalog(true)}>{t("settings.retry")}</button>
-        </p>
-      {/if}
-    </div>
-    <CoinList
-      coins={visibleCoins}
-      selected={settings.selected}
-      favorites={settings.favorites}
-      colors={settings.colors}
-      {available}
-      currency={settings.currency}
-      dark={theme === "dark"}
-      sourceName={sourceLabel(settings.source)}
-      onToggleSelected={toggleSelected}
-      onToggleFavorite={toggleFavorite}
-      onColor={setColor}
-    />
-  </section>
+  {/if}
 
   <p class="muted footer">{t("settings.footer", { source: sourceLabel(settings.source) })}</p>
 </div>
@@ -393,7 +454,40 @@
     padding: 16px;
   }
 
-  .card {
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tabs button {
+    margin-bottom: -1px;
+    padding: 8px 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    cursor: pointer;
+  }
+
+  .tabs button:hover {
+    color: var(--ink);
+  }
+
+  .tabs button.on {
+    border-bottom-color: var(--accent);
+    color: var(--ink);
+  }
+
+  /* Shared with the tab components (AppearanceSettings). */
+  .page :global(.card) {
     padding: 14px 16px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -422,7 +516,7 @@
     gap: 14px 18px;
   }
 
-  h2 {
+  .page :global(h2) {
     margin: 0 0 10px;
     font-size: 15px;
   }
@@ -457,15 +551,15 @@
     color: var(--ink-secondary);
   }
 
-  .field {
+  .page :global(.field) {
     display: flex;
     flex-direction: column;
     gap: 5px;
     font-weight: 600;
   }
 
-  .field small,
-  .field .muted {
+  .page :global(.field small),
+  .page :global(.field .muted) {
     font-weight: 400;
   }
 
@@ -481,7 +575,7 @@
     font: inherit;
   }
 
-  .segmented {
+  .page :global(.segmented) {
     display: flex;
     gap: 2px;
     padding: 2px;
@@ -489,7 +583,7 @@
     background: var(--pill);
   }
 
-  .segmented button {
+  .page :global(.segmented button) {
     flex: 1;
     padding: 5px 8px;
     border: 0;
@@ -500,7 +594,7 @@
     cursor: pointer;
   }
 
-  .segmented button.on {
+  .page :global(.segmented button.on) {
     background: var(--surface);
     color: var(--ink);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
@@ -570,7 +664,7 @@
     color: var(--down);
   }
 
-  .link {
+  .page :global(.link) {
     padding: 0;
     border: 0;
     background: none;

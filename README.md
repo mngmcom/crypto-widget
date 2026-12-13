@@ -15,6 +15,8 @@ Runs on Windows 11 and Linux Mint (Cinnamon, X11) from one code base.
 - Currencies EUR (default), USD, GBP, CHF, SEK, NOK, DKK, PLN, CZK, HUF. If a source does not
   quote a currency, prices are converted with ECB rates (Frankfurter API).
 - Light, dark and system theme (on Linux read from the XDG portal / Cinnamon settings).
+- Appearance tab: background colour, background opacity and text colour for the light and the
+  dark theme, plus the corner radius, with a live preview. Works the same on Windows and Linux.
 - German and English user interface (selector at the top of the settings window; the default
   follows the system language).
 

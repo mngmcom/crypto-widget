@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { contrastRatio, DEFAULT_APPEARANCE, normalizeAppearance, normalizeHex, widgetTokens } from "./appearance";
 import { currencyName, formatAxisTime, formatPercent, formatPrice } from "./format";
 import { setLanguage, t } from "./i18n.svelte";
 import { tickerOwners, type CatalogCoin } from "./catalog";
@@ -216,5 +217,50 @@ describe("log axis", () => {
   it("uses 1/2/5 ticks for few decades and powers of ten for many", () => {
     expect(logSplits(900, 9000)).toEqual([1000, 1500, 2000, 3000, 5000, 7000]);
     expect(logSplits(0.03, 50_000)).toEqual([0.1, 1, 10, 100, 1000, 10000]);
+  });
+});
+
+describe("appearance", () => {
+  it("normalizes stored values and fills in defaults", () => {
+    const appearance = normalizeAppearance({
+      light: { background: "#ABC", opacity: 140, text: "nonsense" },
+      dark: { opacity: "35" },
+      radius: -4,
+    });
+    expect(appearance.light).toEqual({ background: "#aabbcc", opacity: 100, text: DEFAULT_APPEARANCE.light.text });
+    expect(appearance.dark).toEqual({ ...DEFAULT_APPEARANCE.dark, opacity: 35 });
+    expect(appearance.radius).toBe(0);
+    expect(normalizeAppearance(undefined)).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("parses hex colors", () => {
+    expect(normalizeHex("5A2A4F")).toBe("#5a2a4f");
+    expect(normalizeHex(" #fff ")).toBe("#ffffff");
+    expect(normalizeHex("#12345")).toBeUndefined();
+    expect(normalizeHex(42)).toBeUndefined();
+  });
+
+  it("derives translucent tokens from background, opacity and text color", () => {
+    const appearance = normalizeAppearance({
+      dark: { background: "#5a2a4f", opacity: 60, text: "#ffffff" },
+      radius: 20,
+    });
+    const tokens = widgetTokens(appearance, "dark");
+    expect(tokens["--surface"]).toBe("rgba(90, 42, 79, 0.6)");
+    expect(tokens["--surface-solid"]).toBe("#5a2a4f");
+    expect(tokens["--ink"]).toBe("#ffffff");
+    expect(tokens["--ink-secondary"]).toBe("rgba(255, 255, 255, 0.61)");
+    expect(tokens["--radius"]).toBe("20px");
+  });
+
+  it("keeps a fully transparent widget clickable", () => {
+    const appearance = normalizeAppearance({ light: { opacity: 0 } });
+    expect(widgetTokens(appearance, "light")["--surface"]).toBe("rgba(255, 255, 255, 0.01)");
+    expect(widgetTokens(appearance, "light")["--card-border"]).toBe("rgba(25, 25, 25, 0)");
+  });
+
+  it("computes WCAG contrast", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21);
+    expect(contrastRatio("#777777", "#777777")).toBeCloseTo(1);
   });
 });

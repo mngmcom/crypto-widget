@@ -1,5 +1,6 @@
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { load, type Store } from "@tauri-apps/plugin-store";
+import { DEFAULT_APPEARANCE, normalizeAppearance, type Appearance } from "./appearance";
 import type { ColorSlot } from "./colors";
 import { detectLanguage, type Language } from "./i18n.svelte";
 import type { CoinMeta, Fiat, RangeId, SourceId, ThemePreference, ViewMode } from "./types";
@@ -10,6 +11,8 @@ export interface Settings {
   source: SourceId;
   currency: Fiat;
   theme: ThemePreference;
+  /** Widget background, text color and corner radius per theme. */
+  appearance: Appearance;
   view: ViewMode;
   range: RangeId;
   /** CoinGecko ids of the coins shown in the widget. */
@@ -29,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   source: "coinbase",
   currency: "EUR",
   theme: "system",
+  appearance: DEFAULT_APPEARANCE,
   view: "stacked",
   range: "24H",
   selected: ["bitcoin", "ethereum"],
@@ -66,6 +70,8 @@ export async function loadSettings(): Promise<Settings> {
     const value = await s.get(key);
     if (value !== undefined && value !== null) (settings as unknown as Record<string, unknown>)[key] = value;
   }
+  // Stored by an older or newer version, or edited by hand: fill in what is missing.
+  settings.appearance = normalizeAppearance(settings.appearance);
   return settings;
 }
 

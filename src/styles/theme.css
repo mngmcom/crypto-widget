@@ -3,12 +3,15 @@
 :root {
   color-scheme: light;
   --surface: #ffffff;
+  /* Opaque surface for popovers; the widget's --surface may be translucent. */
+  --surface-solid: #ffffff;
   --plane: #f9f9f9;
   --ink: #191919;
   --ink-secondary: #666666;
   --grid: #e7e7e7;
   --axis: #c2c2c2;
   --border: rgba(11, 11, 11, 0.1);
+  --card-border: var(--border);
   --hover: rgba(11, 11, 11, 0.05);
   --pill: #eef0f3;
   --accent: #0052ff;
@@ -24,6 +27,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --surface: #191919;
+  --surface-solid: #191919;
   --plane: #0b0b0b;
   --ink: #efefef;
   --ink-secondary: #9c9c9c;

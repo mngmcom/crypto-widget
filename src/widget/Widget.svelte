@@ -4,6 +4,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
   import { onDestroy, onMount } from "svelte";
+  import { applyWidgetAppearance } from "../lib/appearance";
   import { colorOf } from "../lib/colors";
   import { formatClock, formatTime } from "../lib/format";
   import { loadHistory } from "../lib/history";
@@ -30,8 +31,8 @@
 
   const coins = $derived(selectedCoins(settings));
   const dark = $derived(theme === "dark");
-  /** Charts redraw their canvas (colors, axis labels) when theme or language change. */
-  const chartKey = $derived(`${theme}|${language()}`);
+  /** Charts redraw their canvas (colors, axis labels) when theme, appearance or language change. */
+  const chartKey = $derived(`${theme}|${JSON.stringify(settings.appearance[theme])}|${language()}`);
   const shownStates = $derived(coins.map((coin) => states[coin.id]).filter((s) => s !== undefined));
   const anyLoading = $derived(shownStates.some((s) => s.loading));
   const anyStale = $derived(shownStates.some((s) => s.result?.stale || (s.error && !s.unavailable)));
@@ -89,8 +90,13 @@
 
   function applyTheme(): void {
     stopTheme();
-    stopTheme = watchTheme(settings.theme, (resolved) => (theme = resolved));
+    stopTheme = watchTheme(settings.theme, (resolved) => {
+      // Tokens first, so charts redrawing for the new theme read the new colors.
+      applyWidgetAppearance(settings.appearance, resolved);
+      theme = resolved;
+    });
     theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    applyWidgetAppearance(settings.appearance, theme);
   }
 
   /** Switches the UI language here and in the tray menu / window titles (Rust side). */
@@ -143,6 +149,7 @@
         (settings as unknown as Record<string, unknown>)[key] = value;
         if (key === "language") applyLanguage(settings.language);
         if (key === "theme") applyTheme();
+        if (key === "appearance") applyWidgetAppearance(settings.appearance, theme);
         if (key === "coingeckoKey") setCoinGeckoKey(settings.coingeckoKey);
         if (key === "source" || key === "currency" || key === "range") resetAndReload();
         if (key === "selected") void reload();
@@ -272,7 +279,7 @@
     flex-direction: column;
     height: 100vh;
     padding: 10px 12px 6px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--card-border);
     border-radius: var(--radius);
     background: var(--surface);
     overflow: hidden;
