@@ -1,7 +1,8 @@
 # Crypto Widget
 
 A desktop widget that shows price charts of selected cryptocurrencies, in a Coinbase-like look.
-Runs on Windows 11 and Linux Mint (Cinnamon, X11) from one code base.
+Runs on Windows 11 and Linux (Mint 22 Cinnamon, Arch-based systems such as CachyOS with KDE
+Plasma) from one code base.
 
 <p align="center">
   <img src="docs/screenshot.png" width="420" alt="The widget showing one-year price charts of Bitcoin and Ethereum in euros, light theme">
@@ -26,9 +27,11 @@ Get the latest build from [Releases](https://github.com/mngmcom/crypto-widget/re
 
 - **Windows:** `Krypto-Widget_<version>_x64-setup.exe`. The installer is not code-signed, so
   SmartScreen may warn; choose "More info" → "Run anyway".
-- **Linux (Mint Cinnamon):** `Krypto-Widget_<version>_amd64.AppImage`. Make it executable
+- **Linux:** `Krypto-Widget_<version>_amd64.AppImage`. Make it executable
   (`chmod +x Krypto-Widget_*.AppImage`, or Properties → Permissions) and start it. AppImages need
-  FUSE 2 (`sudo apt install libfuse2t64` on Mint 22, `libfuse2` on Mint 21) if it is missing.
+  FUSE 2 if it is missing: `sudo apt install libfuse2t64` on Mint 22, `sudo pacman -S fuse2` on
+  Arch/CachyOS. The AppImage is built on Ubuntu 24.04 and needs Mint 22 or another distribution
+  of that age or newer.
 
 ## Stack
 
@@ -68,8 +71,10 @@ npm install
 npm run tauri build    # AppImage in src-tauri/target/release/bundle/appimage
 ```
 
-Cinnamon on X11 is the supported session: keep-below, skip-taskbar and transparency rely on X11
-window hints and the Muffin compositor. The experimental Cinnamon Wayland session is not supported.
+Keep-below, skip-taskbar and the saved window position rely on X11 window hints, which Wayland
+does not offer to applications. In a Wayland session (e.g. KDE Plasma) the widget therefore runs
+through XWayland (`GDK_BACKEND=x11`, set at start unless `GDK_BACKEND` is already set).
+Transparency needs a compositor (Muffin on Cinnamon, KWin on Plasma).
 
 ## Builds and releases
 
@@ -88,6 +93,8 @@ window hints and the Muffin compositor. The experimental Cinnamon Wayland sessio
 ## Known limitations
 
 - Windows "Show desktop" (Win+D) hides the widget too, like every always-on-bottom window.
+- WebKitGTK 2.50 (Ubuntu 22.04, Mint 21) smears translucent widget backgrounds; the AppImage
+  bundles 2.52 from Ubuntu 24.04, which does not.
 - CoinGecko's free plan only returns one year of history, so "Max" shows one year there.
 - Coinbase and Kraken only list coins they trade; other coins are greyed out in the settings.
 

@@ -19,7 +19,9 @@ jobs:
           - platform: windows-latest
             bundle: nsis
             files: src-tauri/target/release/bundle/nsis/*.exe
-          - platform: ubuntu-22.04 # oldest supported glibc, so the AppImage runs on Mint 21 and newer
+          # WebKitGTK 2.50 of Ubuntu 22.04 smears translucent backgrounds; 24.04 bundles 2.52.
+          # The AppImage runs on Mint 22 and newer and on current Arch-based systems (CachyOS).
+          - platform: ubuntu-24.04
             bundle: appimage
             files: src-tauri/target/release/bundle/appimage/*.AppImage
     runs-on: ${{ matrix.platform }}
