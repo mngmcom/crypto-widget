@@ -1,0 +1,54 @@
+# Dependabot opens pull requests for outdated dependencies. Every pull request runs the build
+# workflow (checks, tests, Windows installer and AppImage), so a green run means it builds.
+#
+# - Minor and patch updates of one ecosystem come together in a single pull request.
+# - Major updates come one per pull request: they may need code changes.
+# - Tauri's npm packages and Rust crates have their own group: they are released together and
+#   should be updated together (one pull request for npm, one for Cargo).
+# - Cooldown: a new version is proposed only after it has been out for a few days, so a broken
+#   or compromised release is usually withdrawn before it lands here. Security updates are not
+#   delayed.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    groups:
+      tauri:
+        patterns:
+          - "@tauri-apps/*"
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    groups:
+      tauri:
+        patterns:
+          - "tauri"
+          - "tauri-*"
+      cargo-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns:
+          - "*"
