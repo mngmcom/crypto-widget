@@ -3,7 +3,7 @@
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { saveWindowState, StateFlags } from "@tauri-apps/plugin-window-state";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { applyWidgetAppearance } from "../lib/appearance";
   import { colorOf } from "../lib/colors";
   import { formatClock, formatTime } from "../lib/format";
@@ -134,14 +134,30 @@
     }, 800);
   }
 
+  /** Resolves once the current DOM has been painted (two frames), or after 300 ms at the latest. */
+  function afterPaint(): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, 300);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          clearTimeout(timer);
+          resolve();
+        }),
+      );
+    });
+  }
+
   onMount(async () => {
     settings = await loadSettings();
     applyLanguage(settings.language);
     setCoinGeckoKey(settings.coingeckoKey);
     applyTheme();
     ready = true;
-    // Window state is restored by now: make sure the widget starts below all other windows.
-    void invoke("widget_ready");
+    // Window state is restored by now: make sure the widget starts below all other windows. Called
+    // once the card is on screen, because on Linux it also repaints the window (see lib.rs).
+    void tick()
+      .then(afterPaint)
+      .then(() => invoke("widget_ready"));
     resetAndReload();
 
     unlisteners.push(

@@ -33,6 +33,10 @@ Get the latest build from [Releases](https://github.com/mngmcom/crypto-widget/re
   Arch/CachyOS. The AppImage is built on Ubuntu 24.04 and needs Mint 22 or another distribution
   of that age or newer.
 
+  To update, start the new AppImage once (quit the running widget first). If "Start automatically
+  at login" is on, the new AppImage points the login entry to itself; then delete the old file.
+  Versions before 0.2.0 ran as native Wayland clients on Plasma and could not keep their position.
+
 ## Stack
 
 Tauri 2 (Rust) · Svelte 5 + TypeScript · Vite · uPlot.
@@ -75,6 +79,21 @@ Keep-below, skip-taskbar and the saved window position rely on X11 window hints,
 does not offer to applications. In a Wayland session (e.g. KDE Plasma) the widget therefore runs
 through XWayland (`GDK_BACKEND=x11`, set at start unless `GDK_BACKEND` is already set).
 Transparency needs a compositor (Muffin on Cinnamon, KWin on Plasma).
+
+WebKitGTK loses the paint of the widget card when it turns visible at start: its background,
+border and rounded corners stay transparent until the page is repainted as a whole. Once the card
+is on screen, the widget calls `widget_ready`, which on Linux resizes the window by one pixel and
+back (`repaint_widget` in `src-tauri/src/lib.rs`).
+
+To test a build with the libraries the AppImage ships (WebKitGTK, the tray library), unpack a
+released AppImage and swap in the new binary:
+
+```bash
+./Krypto-Widget_*.AppImage --appimage-extract      # creates squashfs-root/
+npm run tauri build -- --debug --no-bundle         # debug builds never touch the autostart entry
+cp src-tauri/target/debug/crypto-widget squashfs-root/usr/bin/crypto-widget
+squashfs-root/AppRun                               # quit the installed widget first
+```
 
 ## Builds and releases
 

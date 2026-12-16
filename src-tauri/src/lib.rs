@@ -118,10 +118,33 @@ fn toggle_widget(app: &AppHandle) {
     }
 }
 
-/// Called by the widget once it has rendered (after the window state was restored).
+/// WebKitGTK (transparent window, X11/XWayland) loses the paint of the widget card when it turns
+/// from hidden to visible at start: its background, border and rounded corners stay transparent
+/// until something repaints the whole page. Resizing by one pixel and back does that, just as a
+/// manual resize does. Runs off the main thread: the two sizes must reach the window manager as
+/// separate configure events, or GTK merges them and nothing is repainted.
+#[cfg(target_os = "linux")]
+fn repaint_widget(window: WebviewWindow) {
+    use std::{thread, time::Duration};
+    use tauri::PhysicalSize;
+
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(200));
+        let Ok(size) = window.inner_size() else {
+            return;
+        };
+        let _ = window.set_size(PhysicalSize::new(size.width + 1, size.height));
+        thread::sleep(Duration::from_millis(150));
+        let _ = window.set_size(size);
+    });
+}
+
+/// Called by the widget once its card is on screen (after the window state was restored).
 #[tauri::command]
 fn widget_ready(window: WebviewWindow) {
     push_to_bottom(&window);
+    #[cfg(target_os = "linux")]
+    repaint_widget(window);
 }
 
 /// Async on purpose: async commands run on a worker thread, see `open_settings_window`.
