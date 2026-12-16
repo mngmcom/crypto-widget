@@ -1,6 +1,6 @@
 [package]
 name = "crypto-widget"
-version = "0.2.0"
+version = "0.2.1"
 description = "Desktop widget with crypto price charts"
 license = "MIT"
 repository = "https://github.com/mngmcom/crypto-widget"
