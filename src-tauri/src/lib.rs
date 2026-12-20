@@ -255,6 +255,20 @@ fn refresh_autostart(app: &tauri::App) {
     }
 }
 
+/// The app context. On Linux the widget window is created hidden and shown in `setup`: tao shows a
+/// visible window first and removes its decorations afterwards. Muffin (Cinnamon) then keeps
+/// reporting the height of the title bar it had drawn (`_NET_FRAME_EXTENTS`), so the saved position
+/// was 32 pixels too high and the widget moved up to the screen edge with the next start.
+fn context() -> tauri::Context<Wry> {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(target_os = "linux")]
+    for window in &mut context.config_mut().app.windows {
+        window.visible = false;
+    }
+    context
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -286,10 +300,13 @@ pub fn run() {
             refresh_autostart(app);
             build_tray(app)?;
             if let Some(window) = app.get_webview_window(WIDGET) {
+                // Created hidden, see `context`; position and size are restored by now.
+                #[cfg(target_os = "linux")]
+                window.show()?;
                 push_to_bottom(&window);
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running the crypto widget");
 }
