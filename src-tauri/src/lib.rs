@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use i18n::{texts, Language};
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
 };
@@ -18,6 +18,7 @@ const TRAY: &str = "main";
 /// The tray menu entries, kept to relabel them when the language changes.
 struct TrayItems {
     toggle: MenuItem<Wry>,
+    lock: CheckMenuItem<Wry>,
     settings: MenuItem<Wry>,
     reload: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -133,9 +134,18 @@ fn repaint_widget(window: WebviewWindow) {
         let Ok(size) = window.inner_size() else {
             return;
         };
+        // A locked widget is not resizable, and GTK ignores size changes then: allow them briefly.
+        let locked = !window.is_resizable().unwrap_or(true);
+        if locked {
+            let _ = window.set_resizable(true);
+        }
         let _ = window.set_size(PhysicalSize::new(size.width + 1, size.height));
         thread::sleep(Duration::from_millis(150));
         let _ = window.set_size(size);
+        if locked {
+            thread::sleep(Duration::from_millis(150));
+            let _ = window.set_resizable(false);
+        }
     });
 }
 
@@ -145,6 +155,21 @@ fn widget_ready(window: WebviewWindow) {
     push_to_bottom(&window);
     #[cfg(target_os = "linux")]
     repaint_widget(window);
+}
+
+/// Locks or unlocks the widget (the `locked` setting, owned by the widget's frontend). A locked
+/// widget cannot be resized, not even at its edges, and the tray entry shows a check mark. Moving
+/// is the frontend's part: its header stops being a drag region.
+#[tauri::command]
+fn set_locked(app: AppHandle, state: State<'_, UiState>, locked: bool) {
+    if let Some(window) = app.get_webview_window(WIDGET) {
+        let _ = window.set_resizable(!locked);
+    }
+    if let Ok(items) = state.tray_items.lock() {
+        if let Some(items) = items.as_ref() {
+            let _ = items.lock.set_checked(locked);
+        }
+    }
 }
 
 /// Async on purpose: async commands run on a worker thread, see `open_settings_window`.
@@ -164,6 +189,7 @@ fn set_language(app: AppHandle, state: State<'_, UiState>, language: String) {
     if let Ok(items) = state.tray_items.lock() {
         if let Some(items) = items.as_ref() {
             let _ = items.toggle.set_text(texts.toggle_widget);
+            let _ = items.lock.set_text(texts.lock_widget);
             let _ = items.settings.set_text(texts.settings);
             let _ = items.reload.set_text(texts.reload);
             let _ = items.quit.set_text(texts.quit);
@@ -189,11 +215,16 @@ fn system_theme() -> String {
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let texts = texts(Language::default());
     let toggle = MenuItem::with_id(app, "toggle", texts.toggle_widget, true, None::<&str>)?;
+    // Checked state comes from the widget's `locked` setting via `set_locked`.
+    let lock = CheckMenuItem::with_id(app, "lock", texts.lock_widget, true, false, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", texts.settings, true, None::<&str>)?;
     let reload = MenuItem::with_id(app, "reload", texts.reload, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", texts.quit, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &settings, &reload, &separator, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[&toggle, &lock, &settings, &reload, &separator, &quit],
+    )?;
 
     let mut tray = TrayIconBuilder::with_id(TRAY)
         .tooltip(texts.tooltip)
@@ -201,6 +232,10 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => toggle_widget(app),
+            // The widget flips its `locked` setting, which calls `set_locked` back.
+            "lock" => {
+                let _ = app.emit("lock-toggle-requested", ());
+            }
             "settings" => open_settings_window(app),
             "reload" => {
                 let _ = app.emit("reload-requested", ());
@@ -229,6 +264,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     if let Ok(mut items) = app.state::<UiState>().tray_items.lock() {
         *items = Some(TrayItems {
             toggle,
+            lock,
             settings,
             reload,
             quit,
@@ -293,6 +329,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_settings,
             set_language,
+            set_locked,
             system_theme,
             widget_ready
         ])

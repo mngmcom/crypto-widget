@@ -20,6 +20,7 @@ impl Language {
 
 pub struct Texts {
     pub toggle_widget: &'static str,
+    pub lock_widget: &'static str,
     pub settings: &'static str,
     pub reload: &'static str,
     pub quit: &'static str,
@@ -32,6 +33,7 @@ pub fn texts(language: Language) -> Texts {
     match language {
         Language::German => Texts {
             toggle_widget: "Widget ein-/ausblenden",
+            lock_widget: "Widget sperren",
             settings: "Einstellungen …",
             reload: "Kurse neu laden",
             quit: "Beenden",
@@ -41,6 +43,7 @@ pub fn texts(language: Language) -> Texts {
         },
         Language::English => Texts {
             toggle_widget: "Show/hide widget",
+            lock_widget: "Lock widget",
             settings: "Settings …",
             reload: "Reload prices",
             quit: "Quit",

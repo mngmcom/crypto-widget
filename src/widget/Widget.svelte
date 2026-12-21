@@ -30,6 +30,8 @@
   let hoverTime = $state<number | null>(null);
 
   const coins = $derived(selectedCoins(settings));
+  /** The header moves the window by dragging, unless the widget is locked (attribute left out). */
+  const dragRegion = $derived(settings.locked ? undefined : "");
   const dark = $derived(theme === "dark");
   /** Charts redraw their canvas (colors, axis labels) when theme, appearance or language change. */
   const chartKey = $derived(`${theme}|${JSON.stringify(settings.appearance[theme])}|${language()}`);
@@ -117,12 +119,23 @@
     void saveSetting("view", settings.view);
   }
 
+  /** Tells Rust about the lock: the window stops being resizable and the tray entry is checked. */
+  function applyLock(): void {
+    void invoke("set_locked", { locked: settings.locked }).catch(() => {});
+  }
+
+  /** Locks or unlocks; every window (and the tray menu) follows via the settings-changed event. */
+  function toggleLock(): void {
+    settings.locked = !settings.locked;
+    void saveSetting("locked", settings.locked);
+  }
+
   function openSettings(): void {
     void invoke("open_settings");
   }
 
   function startResize(event: MouseEvent): void {
-    if (event.button === 0) void getCurrentWindow().startResizeDragging("SouthEast");
+    if (event.button === 0 && !settings.locked) void getCurrentWindow().startResizeDragging("SouthEast");
   }
 
   /** Persists position and size shortly after moving/resizing (not only on a clean exit). */
@@ -152,6 +165,7 @@
     applyLanguage(settings.language);
     setCoinGeckoKey(settings.coingeckoKey);
     applyTheme();
+    applyLock();
     ready = true;
     // Window state is restored by now: make sure the widget starts below all other windows. Called
     // once the card is on screen, because on Linux it also repaints the window (see lib.rs).
@@ -167,10 +181,12 @@
         if (key === "theme") applyTheme();
         if (key === "appearance") applyWidgetAppearance(settings.appearance, theme);
         if (key === "coingeckoKey") setCoinGeckoKey(settings.coingeckoKey);
+        if (key === "locked") applyLock();
         if (key === "source" || key === "currency" || key === "range") resetAndReload();
         if (key === "selected") void reload();
       }),
       await listen("reload-requested", () => void reload(true)),
+      await listen("lock-toggle-requested", toggleLock),
       await getCurrentWindow().onMoved(scheduleWindowStateSave),
       await getCurrentWindow().onResized(scheduleWindowStateSave),
     );
@@ -205,10 +221,10 @@
 </script>
 
 <div class="card" class:hidden={!ready}>
-  <header class="top" data-tauri-drag-region>
-    <div class="title" data-tauri-drag-region>
-      <span class="name" data-tauri-drag-region>{t("app.name")}</span>
-      <span class="status" data-tauri-drag-region>
+  <header class="top" data-tauri-drag-region={dragRegion}>
+    <div class="title" data-tauri-drag-region={dragRegion}>
+      <span class="name" data-tauri-drag-region={dragRegion}>{t("app.name")}</span>
+      <span class="status" data-tauri-drag-region={dragRegion}>
         {#if hoverTime !== null}
           {formatTime(hoverTime, settings.range)}
         {:else if anyLoading && lastUpdate === null}
@@ -229,6 +245,17 @@
         onclick={toggleView}
       >
         <Icon name={settings.view === "stacked" ? "overlay" : "stacked"} />
+      </button>
+      <button
+        class="icon-button"
+        class:on={settings.locked}
+        type="button"
+        title={settings.locked ? t("widget.unlock") : t("widget.lock")}
+        aria-label={settings.locked ? t("widget.unlock") : t("widget.lock")}
+        aria-pressed={settings.locked}
+        onclick={toggleLock}
+      >
+        <Icon name={settings.locked ? "lock" : "unlock"} />
       </button>
       <button class="icon-button" type="button" title={t("widget.reload")} aria-label={t("widget.reload")} onclick={() => reload(true)}>
         <Icon name="refresh" />
@@ -279,8 +306,11 @@
 
   <footer class="bottom">
     <RangeBar range={settings.range} onSelect={selectRange} />
+    <!-- Hidden, not removed, while locked: the range bar keeps its width. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="grip" title={t("widget.resize")} onmousedown={startResize}><Icon name="grip" /></div>
+    <div class="grip" class:locked={settings.locked} title={settings.locked ? undefined : t("widget.resize")} onmousedown={startResize}>
+      <Icon name="grip" />
+    </div>
   </footer>
 </div>
 
@@ -420,6 +450,14 @@
     align-self: flex-end;
     color: var(--ink-secondary);
     cursor: nwse-resize;
+  }
+
+  .grip.locked {
+    visibility: hidden;
+  }
+
+  .actions .on {
+    color: var(--ink);
   }
 
   .grip :global(svg) {

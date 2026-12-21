@@ -399,6 +399,14 @@
             {#if DEV_BUILD}<span class="muted">({t("settings.autostartDevBuild")})</span>{/if}
           </span>
         </label>
+
+        <label class="check">
+          <input type="checkbox" checked={settings.locked} onchange={(e) => void update("locked", e.currentTarget.checked)} />
+          <span>
+            {t("settings.locked")}
+            <span class="muted">({t("settings.lockedHint")})</span>
+          </span>
+        </label>
       </section>
 
       <section class="card coins-card">

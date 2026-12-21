@@ -10,6 +10,10 @@ Plasma) from one code base.
 
 - Borderless card that stays below normal windows and has no taskbar entry; a tray icon opens
   the settings, reloads prices, hides the widget or quits.
+- Lock: the widget can no longer be moved or resized, so a stray drag does not shift it; charts,
+  buttons, the range bar and loading keep working. Toggled by the lock button in the widget, the
+  "Lock widget" entry in the tray menu or the checkbox in the settings. On KDE, Alt + drag still
+  moves any window; no application can turn that off.
 - Charts stacked (one per coin) or overlaid (absolute prices on a log axis).
 - Ranges 1H, 24H, 1W, 1M, 1J, Max (Max = since 2017).
 - Sources: Coinbase (default), Kraken, CoinGecko. The market-cap ranking always comes from CoinGecko.

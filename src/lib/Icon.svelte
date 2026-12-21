@@ -1,5 +1,5 @@
 <script lang="ts">
-  type IconName = "gear" | "stacked" | "overlay" | "refresh" | "star" | "star-filled" | "search" | "grip" | "arrow-up" | "arrow-down";
+  type IconName = "gear" | "stacked" | "overlay" | "refresh" | "star" | "star-filled" | "search" | "grip" | "arrow-up" | "arrow-down" | "lock" | "unlock";
 
   let { name }: { name: IconName } = $props();
 </script>
@@ -33,5 +33,11 @@
     <path d="M7 17L17 7M9 7h8v8" />
   {:else if name === "arrow-down"}
     <path d="M7 7l10 10M17 9v8H9" />
+  {:else if name === "lock"}
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  {:else if name === "unlock"}
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 7.5-2" />
   {/if}
 </svg>

@@ -15,6 +15,8 @@ export interface Settings {
   appearance: Appearance;
   view: ViewMode;
   range: RangeId;
+  /** Locked widget: it cannot be moved or resized; buttons, charts and loading keep working. */
+  locked: boolean;
   /** CoinGecko ids of the coins shown in the widget. */
   selected: string[];
   /** CoinGecko ids of favourite coins (always listed first). */
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: DEFAULT_APPEARANCE,
   view: "stacked",
   range: "24H",
+  locked: false,
   selected: ["bitcoin", "ethereum"],
   favorites: ["bitcoin", "ethereum"],
   coins: {
