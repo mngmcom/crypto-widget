@@ -22,6 +22,7 @@ export default defineConfig({
       input: {
         widget: resolve(import.meta.dirname, "index.html"),
         settings: resolve(import.meta.dirname, "settings.html"),
+        update: resolve(import.meta.dirname, "update.html"),
       },
     },
   },

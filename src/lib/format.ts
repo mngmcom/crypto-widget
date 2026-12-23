@@ -80,6 +80,11 @@ export function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 }
 
+/** Download size: "78,7 MB" in German, "78.7 MB" in English. */
+export function formatMegabytes(bytes: number): string {
+  return `${numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`;
+}
+
 /** Localized currency name, e.g. "Schweizer Franken" / "Swiss Franc". */
 export function currencyName(code: Fiat): string {
   try {

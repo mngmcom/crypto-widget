@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { contrastRatio, DEFAULT_APPEARANCE, normalizeAppearance, normalizeHex, widgetTokens } from "./appearance";
-import { currencyName, formatAxisTime, formatPercent, formatPrice } from "./format";
+import { currencyName, formatAxisTime, formatMegabytes, formatPercent, formatPrice } from "./format";
 import { setLanguage, t } from "./i18n.svelte";
 import { tickerOwners, type CatalogCoin } from "./catalog";
 import { assignColor } from "./colors";
@@ -182,9 +182,11 @@ describe("i18n", () => {
     setLanguage("de");
     expect(formatPrice(42418.52, "EUR").replace(/\s/g, " ")).toBe("42.418,52 €");
     expect(formatPercent(-1.73)).toBe("1,73 %");
+    expect(formatMegabytes(82_475_512)).toBe("82,5 MB");
     setLanguage("en");
     expect(formatPrice(42418.52, "EUR")).toBe("€42,418.52");
     expect(formatPercent(-1.73)).toBe("1.73%");
+    expect(formatMegabytes(82_475_512)).toBe("82.5 MB");
     expect(currencyName("CHF")).toBe("Swiss Franc");
   });
 });

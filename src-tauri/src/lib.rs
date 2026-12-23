@@ -1,5 +1,6 @@
 mod i18n;
 mod theme;
+mod update;
 
 use std::sync::Mutex;
 
@@ -21,6 +22,7 @@ struct TrayItems {
     lock: CheckMenuItem<Wry>,
     settings: MenuItem<Wry>,
     reload: MenuItem<Wry>,
+    update: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
 
@@ -192,6 +194,7 @@ fn set_language(app: AppHandle, state: State<'_, UiState>, language: String) {
             let _ = items.lock.set_text(texts.lock_widget);
             let _ = items.settings.set_text(texts.settings);
             let _ = items.reload.set_text(texts.reload);
+            let _ = items.update.set_text(texts.check_update);
             let _ = items.quit.set_text(texts.quit);
         }
     }
@@ -203,6 +206,9 @@ fn set_language(app: AppHandle, state: State<'_, UiState>, language: String) {
     }
     if let Some(window) = app.get_webview_window(SETTINGS) {
         let _ = window.set_title(texts.settings_title);
+    }
+    if let Some(window) = app.get_webview_window(update::WINDOW) {
+        let _ = window.set_title(texts.update_title);
     }
 }
 
@@ -219,11 +225,14 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let lock = CheckMenuItem::with_id(app, "lock", texts.lock_widget, true, false, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", texts.settings, true, None::<&str>)?;
     let reload = MenuItem::with_id(app, "reload", texts.reload, true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", texts.check_update, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", texts.quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
-        &[&toggle, &lock, &settings, &reload, &separator, &quit],
+        &[
+            &toggle, &lock, &settings, &reload, &update, &separator, &quit,
+        ],
     )?;
 
     let mut tray = TrayIconBuilder::with_id(TRAY)
@@ -240,6 +249,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             "reload" => {
                 let _ = app.emit("reload-requested", ());
             }
+            "update" => update::open_window(app),
             "quit" => {
                 let _ = app.save_window_state(state_flags());
                 app.exit(0);
@@ -267,6 +277,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             lock,
             settings,
             reload,
+            update,
             quit,
         });
     }
@@ -319,19 +330,25 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(state_flags())
+                // Fixed size, always centred.
+                .with_denylist(&[update::WINDOW])
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(UiState::default())
+        .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             open_settings,
             set_language,
             set_locked,
             system_theme,
-            widget_ready
+            widget_ready,
+            update::check_for_update,
+            update::install_update
         ])
         .setup(|app| {
             refresh_autostart(app);
@@ -342,6 +359,7 @@ pub fn run() {
                 window.show()?;
                 push_to_bottom(&window);
             }
+            update::check_at_start(app.handle());
             Ok(())
         })
         .run(context())

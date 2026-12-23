@@ -9,7 +9,7 @@ Plasma) from one code base.
 </p>
 
 - Borderless card that stays below normal windows and has no taskbar entry; a tray icon opens
-  the settings, reloads prices, hides the widget or quits.
+  the settings, reloads prices, checks for updates, hides the widget or quits.
 - Lock: the widget can no longer be moved or resized, so a stray drag does not shift it; charts,
   buttons, the range bar and loading keep working. Toggled by the lock button in the widget, the
   "Lock widget" entry in the tray menu or the checkbox in the settings. On KDE, Alt + drag still
@@ -37,9 +37,19 @@ Get the latest build from [Releases](https://github.com/mngmcom/crypto-widget/re
   Arch/CachyOS. The AppImage is built on Ubuntu 24.04 and needs Mint 22 or another distribution
   of that age or newer.
 
-  To update, start the new AppImage once (quit the running widget first). If "Start automatically
-  at login" is on, the new AppImage points the login entry to itself; then delete the old file.
   Versions before 0.2.0 ran as native Wayland clients on Plasma and could not keep their position.
+
+### Updates
+
+The widget looks for a new release after each start and offers to install it; "Check for
+updates …" in the tray menu does the same at any time. Nothing is installed without a click on
+"Install now". Windows runs the new installer; on Linux the AppImage is replaced in place and
+keeps its file name, even if that contains the old version number. The folder of the AppImage must
+be writable.
+
+Versions up to 0.2.3 have no update function and must be updated by hand once: run the new
+installer, or quit the widget and start the new AppImage. If "Start automatically at login" is on,
+the new AppImage points the login entry to itself; then delete the old file.
 
 ## Stack
 
@@ -49,7 +59,9 @@ Tauri 2 (Rust) · Svelte 5 + TypeScript · Vite · uPlot.
 src/lib/        data layer: sources (coinbase, kraken, coingecko), fx, cache, settings, theme
 src/widget/     widget window (stacked rows, overlay chart, range bar)
 src/settings/   settings window (source, currency, theme, coin list with favourites)
-src-tauri/      window setup, tray, settings window, Linux theme detection (theme.rs)
+src/update/     update window (offers, downloads and installs a new version)
+src-tauri/      window setup, tray, settings window, Linux theme detection (theme.rs),
+                updates (update.rs)
 ```
 
 ## Development (Windows)
@@ -111,6 +123,17 @@ squashfs-root/AppRun                               # quit the installed widget f
   # after raising the version to 0.2.0 in package.json and src-tauri/Cargo.toml and committing
   git tag v0.2.0
   git push origin v0.2.0
+  ```
+
+- The release also contains `latest.json`, which the updater reads from
+  `releases/latest/download/`. The app downloads it without logging in, so the repository (or at
+  least the one in `plugins.updater.endpoints`) must be public.
+- Updates are signed. The release workflow needs the private key as repository secret
+  `TAURI_SIGNING_PRIVATE_KEY`; the public key is in `src-tauri/tauri.conf.json`. Keep a backup of
+  the private key: without it, installed widgets reject every further update.
+
+  ```bash
+  gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/crypto-widget.key
   ```
 
 ## Known limitations
