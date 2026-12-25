@@ -1,4 +1,6 @@
 mod i18n;
+#[cfg(target_os = "linux")]
+mod menu_entry;
 mod theme;
 mod update;
 
@@ -352,6 +354,8 @@ pub fn run() {
         ])
         .setup(|app| {
             refresh_autostart(app);
+            #[cfg(target_os = "linux")]
+            menu_entry::refresh(app);
             build_tray(app)?;
             if let Some(window) = app.get_webview_window(WIDGET) {
                 // Created hidden, see `context`; position and size are restored by now.

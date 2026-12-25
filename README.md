@@ -37,6 +37,11 @@ Get the latest build from [Releases](https://github.com/mngmcom/crypto-widget/re
   Arch/CachyOS. The AppImage is built on Ubuntu 24.04 and needs Mint 22 or another distribution
   of that age or newer.
 
+  On its first start the widget adds itself to the start menu, in the group "Office" (German:
+  "Büro" in Cinnamon, "Büroprogramme" in KDE Plasma). If you move the AppImage, start it once from
+  its new place; if you delete it, the menu no longer shows the entry. Changes made with a menu
+  editor are kept. The entry is `~/.local/share/applications/crypto-widget.desktop`.
+
   Versions before 0.2.0 ran as native Wayland clients on Plasma and could not keep their position.
 
 ### Updates
@@ -61,7 +66,7 @@ src/widget/     widget window (stacked rows, overlay chart, range bar)
 src/settings/   settings window (source, currency, theme, coin list with favourites)
 src/update/     update window (offers, downloads and installs a new version)
 src-tauri/      window setup, tray, settings window, Linux theme detection (theme.rs),
-                updates (update.rs)
+                updates (update.rs), Linux start menu entry (menu_entry.rs)
 ```
 
 ## Development (Windows)
