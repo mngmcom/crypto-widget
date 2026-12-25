@@ -220,6 +220,9 @@ async fn download_and_install(
     // Windows: starts the installer and ends this process; the installer starts the new version.
     update.install(bytes)?;
     // Linux: the AppImage was replaced in place (same path, so the autostart entry stays valid).
+    #[cfg(target_os = "linux")]
+    crate::appimage::request_restart(app);
+    #[cfg(not(target_os = "linux"))]
     app.request_restart();
     Ok(())
 }

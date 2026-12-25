@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod appimage;
 mod i18n;
 #[cfg(target_os = "linux")]
 mod menu_entry;
@@ -320,6 +322,9 @@ fn context() -> tauri::Context<Wry> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    appimage::leave_old_mounts();
+
     tauri::Builder::default()
         // Must be registered first. Starting the app again (e.g. from the start menu) while it
         // runs shows the widget and opens the settings: there is no taskbar button to click.
@@ -366,6 +371,10 @@ pub fn run() {
             update::check_at_start(app.handle());
             Ok(())
         })
-        .run(context())
-        .expect("error while running the crypto widget");
+        .build(context())
+        .expect("error while running the crypto widget")
+        .run(|_app, _event| {
+            #[cfg(target_os = "linux")]
+            appimage::on_run_event(_app, &_event);
+        });
 }

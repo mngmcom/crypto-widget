@@ -2,9 +2,11 @@
 //! widget adds itself to the menu: a desktop file with the category "Office", which Cinnamon
 //! shows as "Büro" and KDE Plasma as "Büroprogramme" ("Office" in English).
 
-use std::{fs, io, path::Path};
+use std::{env, fs, io, path::Path, thread, time::Duration};
 
 use tauri::{App, Manager};
+
+use crate::appimage::clean_command;
 
 const ICON: &[u8] = include_bytes!("../icons/icon.png");
 
@@ -22,13 +24,44 @@ pub fn refresh(app: &App) {
         .data_dir()
         .map_err(io::Error::other)
         .and_then(|data_dir| write_entry(&data_dir, Path::new(&appimage)));
-    if let Err(error) = result {
-        eprintln!("could not add the start menu entry: {error}");
+    match result {
+        Ok(true) if is_kde(&env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()) => {
+            restart_plasma()
+        }
+        Ok(_) => {}
+        Err(error) => eprintln!("could not add the start menu entry: {error}"),
     }
 }
 
-/// `data_dir` is `$XDG_DATA_HOME`, usually `~/.local/share`.
-fn write_entry(data_dir: &Path, appimage: &Path) -> io::Result<()> {
+fn is_kde(current_desktop: &str) -> bool {
+    current_desktop.split(':').any(|name| name == "KDE")
+}
+
+/// The running Plasma shell may not show a new entry although KDE's menu cache already has it, so
+/// the shell (panel and desktop, not the open programs) is restarted. Happens only when the entry
+/// is created, not on later starts or updates.
+fn restart_plasma() {
+    const SERVICE: &str = "plasma-plasmashell.service";
+    // Restarting the service would end the widget too if it runs as a part of it.
+    if fs::read_to_string("/proc/self/cgroup").is_ok_and(|cgroup| cgroup.contains(SERVICE)) {
+        return;
+    }
+    thread::spawn(|| {
+        // KDE first notices the new file and rebuilds its menu cache.
+        thread::sleep(Duration::from_secs(3));
+        // try-restart: does nothing if Plasma was not started by systemd.
+        let result = clean_command("systemctl")
+            .args(["--user", "try-restart", SERVICE])
+            .status();
+        if !result.as_ref().is_ok_and(|status| status.success()) {
+            eprintln!("could not restart the Plasma shell: {result:?}");
+        }
+    });
+}
+
+/// Returns whether a new entry was created. `data_dir` is `$XDG_DATA_HOME`, usually
+/// `~/.local/share`.
+fn write_entry(data_dir: &Path, appimage: &Path) -> io::Result<bool> {
     let appimage = appimage
         .to_str()
         .ok_or_else(|| io::Error::other("the path of the AppImage is not valid UTF-8"))?;
@@ -50,7 +83,7 @@ fn write_entry(data_dir: &Path, appimage: &Path) -> io::Result<()> {
         fs::create_dir_all(file.parent().unwrap())?;
         fs::write(&file, content)?;
     }
-    Ok(())
+    Ok(existing.is_none())
 }
 
 fn new_entry(appimage: &str, icon: &str) -> String {
@@ -127,6 +160,14 @@ mod tests {
         assert!(entry.contains("\nCategories=Office;Finance;\n"));
         assert!(entry.contains("\nTryExec=/home/a/.local/bin/Krypto-Widget.AppImage\n"));
         assert!(entry.contains("\nExec=\"/home/a/.local/bin/Krypto-Widget.AppImage\"\n"));
+    }
+
+    #[test]
+    fn kde_is_recognised() {
+        assert!(is_kde("KDE"));
+        assert!(is_kde("ubuntu:KDE"));
+        assert!(!is_kde("X-Cinnamon"));
+        assert!(!is_kde(""));
     }
 
     #[test]
